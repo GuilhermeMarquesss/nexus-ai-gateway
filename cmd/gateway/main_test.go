@@ -1,12 +1,13 @@
 package main
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
 func TestHealth(t *testing.T) {
-	h := handler()
+	h := handler(http.NotFoundHandler())
 	for _, tc := range []struct {
 		method, path string
 		status       int

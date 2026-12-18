@@ -1,0 +1,4 @@
+endpoint: http://ollama:11434
+timeout: 2m
+models:
+  local: qwen2.5:0.5b

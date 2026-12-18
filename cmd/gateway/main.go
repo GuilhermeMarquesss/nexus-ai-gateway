@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/chat"
 	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/httpx"
 )
 
@@ -21,16 +22,21 @@ func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 	public := flag.String("listen", "127.0.0.1:8090", "proxy address")
 	admin := flag.String("admin", "127.0.0.1:8091", "probe address")
+	config := flag.String("config", "models.yaml", "chat configuration file")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *public, *admin); err != nil {
+	if err := run(ctx, *public, *admin, *config); err != nil {
 		slog.Error("gateway stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, public, admin string) error {
+func run(ctx context.Context, public, admin, path string) error {
+	chatHandler, err := chat.Load(path)
+	if err != nil {
+		return err
+	}
 	p, err := net.Listen("tcp", public)
 	if err != nil {
 		return err
@@ -41,7 +47,7 @@ func run(ctx context.Context, public, admin string) error {
 		return err
 	}
 	defer a.Close()
-	return serve(ctx, p, a, httpx.AccessLog(slog.Default(), handler()))
+	return serve(ctx, p, a, httpx.AccessLog(slog.Default(), handler(chatHandler)))
 }
 
 func serve(ctx context.Context, p, a net.Listener, h http.Handler) error {
@@ -82,11 +88,12 @@ func serve(ctx context.Context, p, a net.Listener, h http.Handler) error {
 	return err
 }
 
-func handler() http.Handler {
+func handler(chatHandler http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprintln(w, "ok")
 	})
+	mux.Handle("/v1/chat/completions", chatHandler)
 	return mux
 }

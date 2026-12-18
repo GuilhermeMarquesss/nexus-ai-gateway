@@ -9,12 +9,15 @@ Em cada etapa, executar os testes, registrar limitações, atualizar a documenta
 - [x] Trazer validação de chave e circuito com testes independentes, sem ativá-los nas rotas.
 
 ## 1. Chat local
-- [ ] Definir o subconjunto de POST /v1/chat/completions compatível com OpenAI.
-- [ ] Validar tamanho, mensagens, modelo e destinos permitidos.
-- [ ] Encaminhar chamadas sem streaming ao Ollama com prazo e cancelamento.
-- [ ] Testar com provedor simulado e documentar um exemplo com modelo local.
-- [ ] Manter prompts, respostas e credenciais fora dos logs.
-- [ ] Configurar Docker Compose, CI, documentação e testes de integração.
+- [x] Validar aliases e destino em YAML estrito antes de abrir as portas.
+- [x] Cobrir redirecionamentos, limites, falhas do provedor e cancelamento sem repetir POSTs.
+- [x] Verificar inferência local no Compose com Qwen2.5 0.5B em CPU.
+- [x] Definir o subconjunto de POST /v1/chat/completions compatível com OpenAI.
+- [x] Validar tamanho, mensagens, modelo e destinos permitidos.
+- [x] Encaminhar chamadas sem streaming ao Ollama com prazo e cancelamento.
+- [x] Testar com provedor simulado e documentar um exemplo com modelo local.
+- [x] Manter prompts, respostas e credenciais fora dos logs.
+- [x] Configurar Docker Compose, CI, documentação e testes de integração.
 
 ## 2. Provedores
 - [ ] Separar contratos internos dos adaptadores de cada provedor.
