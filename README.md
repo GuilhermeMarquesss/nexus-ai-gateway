@@ -1,12 +1,13 @@
 # Nexus AI Gateway
 
-Gateway em Go para conversas com modelos locais. A fase 1 oferece um subconjunto de [Chat Completions da OpenAI](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) e traduz cada chamada para o [chat do Ollama](https://docs.ollama.com/api/chat).
+Gateway em Go para conversas com modelos locais. O gateway oferece um subconjunto de [Chat Completions da OpenAI](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) e seleciona o adaptador pelo alias solicitado.
 
 ```mermaid
 flowchart LR
     C[Aplicação] -->|POST /v1/chat/completions| G[Gateway]
     G --> V[Validação e resolução do alias]
     V -->|POST /api/chat| O[Ollama local]
+    V -->|POST /v1/chat/completions| P[Servidor local compatível]
 ```
 
 **Uso local sem autenticação.** Mantenha as portas em loopback e use uma rede Docker confiável. O Compose publica apenas o gateway no host. O Ollama usa CPU por padrão neste ambiente e tem recursos de nuvem desativados.
@@ -48,10 +49,26 @@ endpoint: http://127.0.0.1:11434
 timeout: 2m
 models:
   local: qwen2.5:0.5b
+compatible_endpoint: http://127.0.0.1:11434
+compatible_models:
+  local-compat: qwen2.5:0.5b
 ```
 
+### Escolha do provedor
+
+Troque `local` por `local-compat` no exemplo de conversa para usar a segunda integração. O Compose usa o mesmo modelo no Ollama pelas duas APIs. Cada alias pertence a um único mapa. Configurações antigas com apenas `models` continuam válidas.
+
+| Mapa | Destino | Protocolo |
+| --- | --- | --- |
+| `models` | `endpoint` | [Ollama nativo](https://docs.ollama.com/api/chat) |
+| `compatible_models` | `compatible_endpoint` | [Chat Completions local](https://docs.ollama.com/api/openai-compatibility) |
+
+Para usar outro servidor local como [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md), configure `compatible_endpoint` com `http://127.0.0.1:8080` no host ou `http://llama:8080` na rede do Compose. Forneça o servidor separadamente e use o nome que ele reconhece em `compatible_models`. O adaptador aceita uma escolha textual de índice zero com término `stop` ou `length`. Não envia credenciais.
+
+### Regras de validação
+
 - Use um documento YAML de até 64 KiB, sem campos extras, âncoras ou chaves duplicadas. Use aspas para nomes que o YAML interpretaria como números ou booleanos.
-- O destino deve ser exatamente `http://127.0.0.1:11434` ou `http://ollama:11434` (Compose). O prazo de inferência deve ser positivo e de até 10 minutos.
+- O destino nativo deve ser exatamente `http://127.0.0.1:11434` ou `http://ollama:11434` (Compose). O prazo de inferência deve ser positivo e de até 10 minutos.
 - Cada alias começa com uma letra ASCII ou número e aceita letras ASCII, números, ponto, hífen e sublinhado até 64 caracteres. Use nomes locais simples com tag opcional, sem caminho ou sufixo `cloud`. Reinicie o gateway após alterações. O cliente envia apenas o alias.
 
 ## Contrato HTTP
@@ -86,7 +103,7 @@ O campo `created` usa segundos Unix. O sufixo de `id` corresponde ao cabeçalho 
 | --- | --- |
 | 400 / 404 | Entrada inválida ou campo incompatível / alias desconhecido |
 | 405 / 413 / 415 | Método incorreto / corpo grande / mídia incompatível |
-| 502 | Ollama indisponível, modelo ausente, erro ou resposta inválida ou superior a 4 MiB |
+| 502 | Provedor indisponível, modelo ausente, erro ou resposta inválida ou superior a 4 MiB |
 | 504 | Prazo de inferência esgotado |
 
 A desconexão cancela a chamada ao provedor e pode aparecer como 499 nos logs. O gateway não repete inferências. Confira o modelo instalado com `docker compose exec ollama ollama list` caso receba 502.
@@ -107,4 +124,4 @@ docker compose config --quiet
 
 Se o contêiner de build não reconhecer a autoridade certificadora do proxy Go, execute `go mod verify` e `go mod vendor` no host com acesso confiável e refaça o build. Atualize a cópia local após mudar dependências. Para falhas TLS no download do modelo, configure a cadeia de confiança do Ollama antes de repetir o download.
 
-[Plano](TASKS.md) · [Independência do Nexus Gateway](docs/adr/0001-independent-repository.md) · [Reaproveitamento](docs/adr/0002-reuse.md) · [Chat local](docs/adr/0003-local-chat.md)
+[Plano](TASKS.md) · [Independência do Nexus Gateway](docs/adr/0001-independent-repository.md) · [Reaproveitamento](docs/adr/0002-reuse.md) · [Chat local](docs/adr/0003-local-chat.md) · [Provedores](docs/adr/0004-providers.md)

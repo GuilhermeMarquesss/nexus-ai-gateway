@@ -36,7 +36,7 @@ func mock(t *testing.T, h http.HandlerFunc) *gateway {
 	t.Helper()
 	s := httptest.NewServer(h)
 	t.Cleanup(s.Close)
-	return newGateway(config{s.URL, 3 * time.Second, map[string]string{"local": "demo:1b"}})
+	return newGateway(config{Endpoint: s.URL, Timeout: 3 * time.Second, Models: map[string]string{"local": "demo:1b"}})
 }
 
 func call(ctx context.Context, h http.Handler, body string) *httptest.ResponseRecorder {

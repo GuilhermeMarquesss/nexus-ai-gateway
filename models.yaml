@@ -2,3 +2,6 @@ endpoint: http://127.0.0.1:11434
 timeout: 2m
 models:
   local: qwen2.5:0.5b
+compatible_endpoint: http://127.0.0.1:11434
+compatible_models:
+  local-compat: qwen2.5:0.5b

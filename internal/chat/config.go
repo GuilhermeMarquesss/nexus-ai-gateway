@@ -14,9 +14,11 @@ import (
 )
 
 type config struct {
-	Endpoint string            `yaml:"endpoint"`
-	Timeout  time.Duration     `yaml:"timeout"`
-	Models   map[string]string `yaml:"models"`
+	CompatibleEndpoint string            `yaml:"compatible_endpoint"`
+	CompatibleModels   map[string]string `yaml:"compatible_models"`
+	Endpoint           string            `yaml:"endpoint"`
+	Timeout            time.Duration     `yaml:"timeout"`
+	Models             map[string]string `yaml:"models"`
 }
 
 var alias = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
@@ -49,17 +51,33 @@ func parseConfig(r io.Reader) (config, error) {
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
-	if dec.Decode(&c) != nil || dec.Decode(new(any)) != io.EOF || len(c.Models) == 0 || c.Timeout <= 0 || c.Timeout > 10*time.Minute {
+	if dec.Decode(&c) != nil || dec.Decode(new(any)) != io.EOF || len(c.Models)+len(c.CompatibleModels) == 0 || c.Timeout <= 0 || c.Timeout > 10*time.Minute {
 		return config{}, invalid
 	}
-	switch c.Endpoint {
-	case "http://127.0.0.1:11434", "http://ollama:11434":
-	default:
-		return config{}, invalid
-	}
-	for name, model := range c.Models {
-		if !alias.MatchString(name) || !modelName.MatchString(model) || strings.HasSuffix(strings.ToLower(model), "cloud") {
+	if len(c.Models) > 0 || c.Endpoint != "" {
+		switch c.Endpoint {
+		case "http://127.0.0.1:11434", "http://ollama:11434":
+		default:
 			return config{}, invalid
+		}
+	}
+	if len(c.CompatibleModels) > 0 || c.CompatibleEndpoint != "" {
+		switch c.CompatibleEndpoint {
+		case "http://127.0.0.1:11434", "http://ollama:11434", "http://127.0.0.1:8080", "http://llama:8080":
+		default:
+			return config{}, invalid
+		}
+	}
+	for name := range c.CompatibleModels {
+		if _, exists := c.Models[name]; exists {
+			return config{}, invalid
+		}
+	}
+	for _, models := range []map[string]string{c.Models, c.CompatibleModels} {
+		for name, model := range models {
+			if !alias.MatchString(name) || !modelName.MatchString(model) || strings.HasSuffix(strings.ToLower(model), "cloud") {
+				return config{}, invalid
+			}
 		}
 	}
 	return c, nil

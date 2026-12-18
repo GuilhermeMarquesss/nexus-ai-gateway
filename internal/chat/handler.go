@@ -15,11 +15,6 @@ import (
 
 const maxBody = 1 << 20
 
-type message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-
 type request struct {
 	Model    string          `json:"model"`
 	Messages []message       `json:"messages"`
@@ -69,7 +64,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "invalid_model", "Expected a model alias.", "model")
 		return
 	}
-	model, ok := g.Models[in.Model]
+	target, ok := g.routes[in.Model]
 	if !ok {
 		fail(w, 404, "model_not_found", "Unknown model alias.", "model")
 		return
@@ -86,7 +81,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), g.Timeout)
 	defer cancel()
-	out, err := g.complete(ctx, model, in.Messages)
+	out, err := target.provider.complete(ctx, target.model, in.Messages)
 	if errors.Is(ctx.Err(), context.Canceled) {
 		w.WriteHeader(499)
 		return

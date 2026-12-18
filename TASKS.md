@@ -20,8 +20,9 @@ Em cada etapa, executar os testes, registrar limitações, atualizar a documenta
 - [x] Configurar Docker Compose, CI, documentação e testes de integração.
 
 ## 2. Provedores
-- [ ] Separar contratos internos dos adaptadores de cada provedor.
-- [ ] Testar tradução de mensagens e erros sem chamadas pagas.
+- [x] Manter aliases antigos e rejeitar conflitos entre provedores.
+- [x] Separar contratos internos dos adaptadores de cada provedor.
+- [x] Testar tradução de mensagens e erros sem chamadas pagas.
 
 ## 3. Streaming e tokens
 - [ ] Implementar SSE com cancelamento e testes de desconexão.

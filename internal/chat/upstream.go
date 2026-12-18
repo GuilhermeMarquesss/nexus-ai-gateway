@@ -1,0 +1,50 @@
+package chat
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"unicode/utf8"
+)
+
+const maxResponse = 4 << 20
+
+type upstream struct {
+	client *http.Client
+	url    string
+}
+
+func newClient() *http.Client {
+	// Never forward inference to an environment proxy or redirect target.
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.Proxy = nil
+	tr.DisableCompression = true
+	return &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+func (g upstream) post(ctx context.Context, model string, messages []message) ([]byte, error) {
+	body, err := json.Marshal(map[string]any{"model": model, "messages": messages, "stream": false})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.url, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	res, err := g.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, errProvider
+	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
+	if err != nil || len(data) > maxResponse || !utf8.Valid(data) {
+		return nil, errProvider
+	}
+	return data, nil
+}
