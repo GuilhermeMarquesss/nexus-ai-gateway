@@ -16,6 +16,7 @@ import (
 )
 
 type config struct {
+	Fallbacks          map[string]string `yaml:"fallbacks"`
 	CompatibleEndpoint string            `yaml:"compatible_endpoint"`
 	CompatibleModels   map[string]string `yaml:"compatible_models"`
 	Endpoint           string            `yaml:"endpoint"`
@@ -89,6 +90,16 @@ func parseConfig(r io.Reader) (config, error) {
 			if !alias.MatchString(name) || !modelName.MatchString(model) || strings.HasSuffix(strings.ToLower(model), "cloud") {
 				return config{}, invalid
 			}
+		}
+	}
+	// Only direct, explicit alias pairs may cross a provider boundary.
+	for from, to := range c.Fallbacks {
+		_, chained := c.Fallbacks[to]
+		native := c.Models[from]
+		compat := c.CompatibleModels[from]
+		if chained || (native == "" && compat == "") || (c.Models[to] == "" && c.CompatibleModels[to] == "") ||
+			(native != "" && native == c.Models[to]) || (compat != "" && compat == c.CompatibleModels[to]) {
+			return config{}, invalid
 		}
 	}
 	return c, nil

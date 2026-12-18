@@ -76,6 +76,8 @@ models:
 compatible_endpoint: http://127.0.0.1:11434
 compatible_models:
   local-compat: qwen2.5:0.5b
+fallbacks:
+  local: local-compat
 ```
 
 ### Escolha do provedor
@@ -88,6 +90,14 @@ Troque `local` por `local-compat` no exemplo de conversa para usar a segunda int
 | `compatible_models` | `compatible_endpoint` | [Chat Completions local](https://docs.ollama.com/api/openai-compatibility) |
 
 Para usar outro servidor local como [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md), configure `compatible_endpoint` com `http://127.0.0.1:8080` no host ou `http://llama:8080` na rede do Compose. Forneça o servidor separadamente e use o nome que ele reconhece em `compatible_models`. O adaptador aceita uma escolha textual de índice zero com término `stop` ou `length`. Não envia credenciais.
+
+### Circuito e recuperação
+
+Em `fallbacks`, cada par autoriza um único desvio para todas as chaves da instância. No exemplo, `local` pode usar `local-compat` quando o circuito primário já estiver aberto ou em teste. Remova o mapa para desativar os desvios. Use apenas destinos autorizados a receber a conversa. O cliente não pode indicar URLs nem mudar essa política na requisição.
+
+Após três falhas, o circuito abre por dez segundos. A próxima chamada elegível testa a recuperação. Aliases do mesmo modelo no mesmo adaptador compartilham o circuito. Uma chamada enviada nunca é repetida, inclusive se o fluxo SSE for interrompido. O alias devolvido continua sendo o solicitado.
+
+O Compose usa duas APIs do mesmo Ollama. O desvio pode contornar uma falha de protocolo. Se o processo Ollama parar, ambos os caminhos ficam indisponíveis. Para usar um servidor independente, configure o destino compatível e confira o modelo e a política de privacidade.
 
 ### Regras de validação
 
@@ -132,6 +142,7 @@ O campo `created` usa segundos Unix. O sufixo de `id` corresponde ao cabeçalho 
 | 400 / 404 | Entrada inválida ou campo incompatível / alias desconhecido |
 | 405 / 413 / 415 | Método incorreto / corpo grande / mídia incompatível |
 | 502 | Provedor indisponível, modelo ausente, erro ou resposta inválida ou superior a 4 MiB |
+| 503 | Nenhum circuito autorizado disponível. Nenhuma reserva de tokens foi feita |
 | 504 | Prazo de inferência esgotado |
 
 A desconexão cancela a chamada ao provedor e pode aparecer como 499 nos logs. O gateway não repete inferências. Confira o modelo instalado com `docker compose exec ollama ollama list` caso receba 502.
@@ -168,4 +179,4 @@ docker compose config --quiet
 
 Se o contêiner de build não reconhecer a autoridade certificadora do proxy Go, execute `go mod verify` e `go mod vendor` no host com acesso confiável e refaça o build. Atualize a cópia local após mudar dependências. Para falhas TLS no download do modelo, configure a cadeia de confiança do Ollama antes de repetir o download.
 
-[Plano](TASKS.md) · [Independência do Nexus Gateway](docs/adr/0001-independent-repository.md) · [Reaproveitamento](docs/adr/0002-reuse.md) · [Chat local](docs/adr/0003-local-chat.md) · [Provedores](docs/adr/0004-providers.md) · [Streaming e tokens](docs/adr/0005-streaming.md) · [Identidade e orçamento](docs/adr/0006-client-budgets.md)
+[Plano](TASKS.md) · [Independência do Nexus Gateway](docs/adr/0001-independent-repository.md) · [Reaproveitamento](docs/adr/0002-reuse.md) · [Chat local](docs/adr/0003-local-chat.md) · [Provedores](docs/adr/0004-providers.md) · [Streaming e tokens](docs/adr/0005-streaming.md) · [Identidade e orçamento](docs/adr/0006-client-budgets.md) · [Roteamento](docs/adr/0007-routing.md)

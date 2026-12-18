@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/auth"
+	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/breaker"
 )
 
 type message struct {
@@ -27,27 +28,25 @@ type provider interface {
 }
 
 type route struct {
+	circuit  *breaker.Circuit
 	provider provider
 	model    string
 }
 
 type gateway struct {
-	clients auth.Directory
-	Timeout time.Duration
-	routes  map[string]route
+	fallbacks map[string]string
+	clients   auth.Directory
+	Timeout   time.Duration
+	routes    map[string]route
 }
 
 func newGateway(c config, clients auth.Directory) *gateway {
 	client := newClient()
-	g := &gateway{clients: clients, Timeout: c.Timeout, routes: make(map[string]route)}
+	g := &gateway{fallbacks: c.Fallbacks, clients: clients, Timeout: c.Timeout, routes: make(map[string]route)}
 	native := ollama{upstream{client, c.Endpoint + "/api/chat"}}
 	compatible := openAICompatible{upstream{client, c.CompatibleEndpoint + "/v1/chat/completions"}}
-	for name, model := range c.Models {
-		g.routes[name] = route{native, model}
-	}
-	for name, model := range c.CompatibleModels {
-		g.routes[name] = route{compatible, model}
-	}
+	g.register(native, c.Models)
+	g.register(compatible, c.CompatibleModels)
 	return g
 }
 

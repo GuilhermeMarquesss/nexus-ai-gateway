@@ -65,6 +65,9 @@ func (g upstream) open(ctx context.Context, model string, messages []message, st
 	}
 	if res.StatusCode != http.StatusOK {
 		res.Body.Close()
+		if res.StatusCode >= 400 && res.StatusCode < 500 && res.StatusCode != http.StatusTooManyRequests && res.StatusCode != http.StatusRequestTimeout {
+			return nil, errRejected
+		}
 		return nil, errProvider
 	}
 	return res.Body, nil

@@ -36,8 +36,9 @@ Em cada etapa, executar os testes, registrar limitações, atualizar a documenta
 - [x] Validar JSON e SSE com autenticação nas duas integrações locais.
 
 ## 5. Roteamento e recuperação
-- [ ] Configurar destinos alternativos autorizados por política de privacidade.
-- [ ] Evitar cobrança duplicada e repetição após o início da resposta.
+- [x] Integrar o circuito por adaptador e modelo e bloquear chamadas sem destino disponível antes da reserva.
+- [x] Configurar destinos alternativos autorizados por política de privacidade.
+- [x] Evitar cobrança duplicada e repetição após o início da resposta.
 
 ## 6. Administração
 - [ ] Gerenciar modelos, permissões e orçamentos com trilha de auditoria.

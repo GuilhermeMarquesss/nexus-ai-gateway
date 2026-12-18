@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/breaker"
 	"io"
 	"mime"
 	"net/http"
@@ -88,7 +89,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "invalid_model", "Expected a model alias.", "model")
 		return
 	}
-	target, ok := g.routes[in.Model]
+	_, ok := g.routes[in.Model]
 	if !ok {
 		fail(w, 404, "model_not_found", "Unknown model alias.", "model")
 		return
@@ -103,8 +104,14 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	target, finish, available := g.acquire(in.Model)
+	if !available {
+		fail(w, 503, "provider_unavailable", "No authorized provider is available.", nil)
+		return
+	}
 	settle, ok := account.Reserve()
 	if !ok {
+		finish(breaker.Canceled)
 		fail(w, 429, "insufficient_quota", "Insufficient token budget.", nil)
 		return
 	}
@@ -121,12 +128,13 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var out completion
 
 	if stream {
-		if serveStream(ctx, w, target, in, &used) {
+		if serveStream(ctx, w, target, in, &used, func(err error) { finish(outcome(ctx, err)) }) {
 			return
 		}
 		err = errProvider
 	} else {
 		out, err = target.provider.complete(ctx, target.model, in.Messages)
+		finish(outcome(ctx, err))
 		used = out.Usage
 	}
 	if errors.Is(ctx.Err(), context.Canceled) {

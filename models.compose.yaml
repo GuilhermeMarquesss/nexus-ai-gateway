@@ -5,3 +5,5 @@ models:
 compatible_endpoint: http://ollama:11434
 compatible_models:
   local-compat: qwen2.5:0.5b
+fallbacks:
+  local: local-compat
