@@ -25,7 +25,24 @@ func newClient() *http.Client {
 }
 
 func (g upstream) post(ctx context.Context, model string, messages []message) ([]byte, error) {
-	body, err := json.Marshal(map[string]any{"model": model, "messages": messages, "stream": false})
+	body, err := g.open(ctx, model, messages, false, false)
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+	data, err := io.ReadAll(io.LimitReader(body, maxResponse+1))
+	if err != nil || len(data) > maxResponse || !utf8.Valid(data) {
+		return nil, errProvider
+	}
+	return data, nil
+}
+
+func (g upstream) open(ctx context.Context, model string, messages []message, stream, include bool) (io.ReadCloser, error) {
+	payload := map[string]any{"model": model, "messages": messages, "stream": stream}
+	if include {
+		payload["stream_options"] = map[string]bool{"include_usage": true}
+	}
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
 	}
@@ -38,13 +55,9 @@ func (g upstream) post(ctx context.Context, model string, messages []message) ([
 	if err != nil {
 		return nil, err
 	}
-	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
+		res.Body.Close()
 		return nil, errProvider
 	}
-	data, err := io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
-	if err != nil || len(data) > maxResponse || !utf8.Valid(data) {
-		return nil, errProvider
-	}
-	return data, nil
+	return res.Body, nil
 }

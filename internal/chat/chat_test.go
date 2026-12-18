@@ -61,7 +61,7 @@ func TestValidation(t *testing.T) {
 		{strings.Replace(valid, "user", "tool", 1), 400},
 		{strings.Replace(valid, "private prompt", " ", 1), 400},
 		{`{"model":"local","messages":[]}`, 400},
-		{`{"stream":true,` + valid[1:], 400},
+		{`{"stream":"true",` + valid[1:], 400},
 		{`{"endpoint":"private",` + valid[1:], 400},
 	} {
 		w := call(t.Context(), g, tc.body)

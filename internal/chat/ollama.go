@@ -12,12 +12,7 @@ func (o ollama) complete(ctx context.Context, model string, messages []message) 
 	if err != nil {
 		return completion{}, err
 	}
-	var out struct {
-		Message message         `json:"message"`
-		Done    bool            `json:"done"`
-		Reason  string          `json:"done_reason"`
-		Error   json.RawMessage `json:"error"`
-	}
+	var out nativeResponse
 
 	if json.Unmarshal(data, &out) != nil || !out.Done || out.Error != nil {
 		return completion{}, errProvider
@@ -25,5 +20,18 @@ func (o ollama) complete(ctx context.Context, model string, messages []message) 
 	if out.Reason == "" {
 		out.Reason = "stop"
 	}
-	return validate(out.Message, out.Reason)
+	return validate(out.Message, out.Reason, out.counts())
+}
+
+type nativeResponse struct {
+	Prompt    *int64          `json:"prompt_eval_count"`
+	Generated *int64          `json:"eval_count"`
+	Message   message         `json:"message"`
+	Done      bool            `json:"done"`
+	Reason    string          `json:"done_reason"`
+	Error     json.RawMessage `json:"error"`
+}
+
+func (r nativeResponse) counts() *usage {
+	return reportedUsage{Prompt: r.Prompt, Completion: r.Generated}.counts()
 }

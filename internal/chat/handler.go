@@ -16,9 +16,12 @@ import (
 const maxBody = 1 << 20
 
 type request struct {
-	Model    string          `json:"model"`
-	Messages []message       `json:"messages"`
-	Stream   json.RawMessage `json:"stream"`
+	Model    string    `json:"model"`
+	Messages []message `json:"messages"`
+	Options  *struct {
+		Include bool `json:"include_usage"`
+	} `json:"stream_options"`
+	Stream json.RawMessage `json:"stream"`
 }
 
 func fail(w http.ResponseWriter, status int, code, description string, param any) {
@@ -56,8 +59,9 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "invalid_request", "Expected one JSON object with supported fields.", nil)
 		return
 	}
-	if in.Stream != nil && string(in.Stream) != "false" {
-		fail(w, 400, "unsupported_stream", "Only stream=false is supported.", "stream")
+	stream := string(in.Stream) == "true"
+	if !stream && (in.Options != nil || (in.Stream != nil && string(in.Stream) != "false")) {
+		fail(w, 400, "unsupported_stream", "Expected a boolean stream and options only with stream=true.", "stream")
 		return
 	}
 	if !alias.MatchString(in.Model) {
@@ -81,7 +85,16 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), g.Timeout)
 	defer cancel()
-	out, err := target.provider.complete(ctx, target.model, in.Messages)
+	var out completion
+
+	if stream {
+		if serveStream(ctx, w, target, in) {
+			return
+		}
+		err = errProvider
+	} else {
+		out, err = target.provider.complete(ctx, target.model, in.Messages)
+	}
 	if errors.Is(ctx.Err(), context.Canceled) {
 		w.WriteHeader(499)
 		return
@@ -96,6 +109,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	json.NewEncoder(w).Encode(map[string]any{
 		"id": "chatcmpl-" + w.Header().Get("X-Request-ID"), "object": "chat.completion", "created": time.Now().Unix(), "model": in.Model,
+		"usage":   out.Usage,
 		"choices": []any{map[string]any{"index": 0, "message": out.Message, "finish_reason": out.Reason}},
 	})
 }

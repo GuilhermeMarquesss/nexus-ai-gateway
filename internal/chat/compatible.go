@@ -13,6 +13,7 @@ func (o openAICompatible) complete(ctx context.Context, model string, messages [
 		return completion{}, err
 	}
 	var out struct {
+		Usage   reportedUsage   `json:"usage"`
 		Object  string          `json:"object"`
 		Error   json.RawMessage `json:"error"`
 		Choices []struct {
@@ -28,5 +29,5 @@ func (o openAICompatible) complete(ctx context.Context, model string, messages [
 	if choice.Index == nil || *choice.Index != 0 {
 		return completion{}, errProvider
 	}
-	return validate(choice.Message, choice.Reason)
+	return validate(choice.Message, choice.Reason, out.Usage.counts())
 }

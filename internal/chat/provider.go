@@ -14,11 +14,13 @@ type message struct {
 type completion struct {
 	Message message
 	Reason  string
+	Usage   *usage
 }
 
 var errProvider = errors.New("invalid provider response")
 
 type provider interface {
+	stream(context.Context, string, []message, bool, func(string) error) (completion, error)
 	complete(context.Context, string, []message) (completion, error)
 }
 
@@ -46,9 +48,33 @@ func newGateway(c config) *gateway {
 	return g
 }
 
-func validate(m message, reason string) (completion, error) {
+func validate(m message, reason string, counts *usage) (completion, error) {
 	if m.Role != "assistant" || m.Content == "" || (reason != "stop" && reason != "length") {
 		return completion{}, errProvider
 	}
-	return completion{m, reason}, nil
+	return completion{m, reason, counts}, nil
+}
+
+type usage struct {
+	Prompt     int64 `json:"prompt_tokens"`
+	Completion int64 `json:"completion_tokens"`
+	Total      int64 `json:"total_tokens"`
+}
+
+type reportedUsage struct {
+	Prompt     *int64 `json:"prompt_tokens"`
+	Completion *int64 `json:"completion_tokens"`
+	Total      *int64 `json:"total_tokens"`
+}
+
+// Missing or inconsistent counters are unavailable, never estimated.
+func (r reportedUsage) counts() *usage {
+	if r.Prompt == nil || r.Completion == nil {
+		return nil
+	}
+	p, c := *r.Prompt, *r.Completion
+	if p < 0 || c < 0 || p+c < 0 || (r.Total != nil && *r.Total != p+c) {
+		return nil
+	}
+	return &usage{p, c, p + c}
 }

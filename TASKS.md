@@ -25,8 +25,9 @@ Em cada etapa, executar os testes, registrar limitações, atualizar a documenta
 - [x] Testar tradução de mensagens e erros sem chamadas pagas.
 
 ## 3. Streaming e tokens
-- [ ] Implementar SSE com cancelamento e testes de desconexão.
-- [ ] Distinguir consumo informado pelo provedor de estimativas locais.
+- [x] Implementar SSE com cancelamento e testes de desconexão.
+- [x] Distinguir consumo informado de uso indisponível sem fabricar estimativas.
+- [x] Verificar JSON e SSE com os dois adaptadores e testar fluxos interrompidos.
 
 ## 4. Identidade e orçamento
 - [ ] Autenticar chaves virtuais e isolar o consumo por cliente.

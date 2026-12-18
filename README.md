@@ -79,9 +79,10 @@ Para usar outro servidor local como [llama.cpp](https://github.com/ggml-org/llam
 | --- | --- |
 | `model` | Alias obrigatório configurado no servidor |
 | `messages` | De 1 a 128 objetos com `role` igual a `system`, `user` ou `assistant` e `content` textual com algum caractere além de espaços em branco |
-| `stream` | Opcional, aceita apenas `false` |
+| `stream` | Booleano opcional, padrão `false` |
+| `stream_options` | Com `stream: true`, aceita `{"include_usage":true}` para solicitar contagens |
 
-Campos desconhecidos são rejeitados. Ferramentas, imagens, parâmetros de amostragem, SSE e contagem de tokens ficam fora desta fase. Exemplo ilustrativo de sucesso HTTP 200 com uma escolha e motivo de término `stop` ou `length`:
+Campos desconhecidos são rejeitados. Ferramentas, imagens e parâmetros de amostragem ficam fora desta fase. Exemplo ilustrativo de sucesso HTTP 200 com uma escolha e motivo de término `stop` ou `length`:
 
 ```json
 {
@@ -89,6 +90,7 @@ Campos desconhecidos são rejeitados. Ferramentas, imagens, parâmetros de amost
   "object": "chat.completion",
   "created": 1797600000,
   "model": "local",
+  "usage": {"prompt_tokens": 12, "completion_tokens": 1, "total_tokens": 13},
   "choices": [{"index": 0, "message": {"role": "assistant", "content": "4"}, "finish_reason": "stop"}]
 }
 ```
@@ -108,6 +110,22 @@ O campo `created` usa segundos Unix. O sufixo de `id` corresponde ao cabeçalho 
 
 A desconexão cancela a chamada ao provedor e pode aparecer como 499 nos logs. O gateway não repete inferências. Confira o modelo instalado com `docker compose exec ollama ollama list` caso receba 502.
 
+## Streaming e tokens
+
+Em Bash, use `curl -N` para exibir os eventos conforme chegam. Troque o alias por `local-compat` para testar o adaptador compatível.
+
+```sh
+curl -N http://127.0.0.1:8090/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"local","messages":[{"role":"user","content":"Conte de um a cinco."}],"stream":true,"stream_options":{"include_usage":true}}'
+```
+
+A resposta usa `text/event-stream`. Cada evento `data:` contém um objeto `chat.completion.chunk` com o mesmo ID, alias e horário de criação. Concatene os valores de `choices[0].delta.content`. O primeiro trecho inclui o papel do assistente. O evento com `finish_reason` encerra o texto. Aguarde `data: [DONE]` para confirmar o sucesso.
+
+Em JSON, `usage` acompanha a resposta. Em SSE, a opção `include_usage` acrescenta um evento com `choices: []` antes de `[DONE]` e mantém `usage: null` nos trechos anteriores. O gateway usa apenas contagens informadas pelo provedor. Soma entrada e saída para obter o total. Contagens ausentes, negativas ou inconsistentes resultam em `usage: null`. O gateway não estima nem armazena consumo acumulado.
+
+O prazo cobre o fluxo inteiro. O gateway limita a leitura do provedor a 4 MiB e cada linha ou evento a 256 KiB. Antes do primeiro trecho, falhas geram erros HTTP em JSON. Depois dele, o status permanece 200 e o gateway tenta enviar um evento com `error`. Trate qualquer encerramento sem `[DONE]` como incompleto. Fechar a conexão cancela a chamada.
+
 ## Operação e testes
 
 Acesse [saúde pública](http://127.0.0.1:8090/healthz), [saúde administrativa](http://127.0.0.1:8091/healthz) e [prontidão](http://127.0.0.1:8091/readyz). A prontidão indica se o servidor aceita trabalho, independentemente do modelo. No encerramento, retorna 503 e o servidor aguarda até dez segundos pelas chamadas em andamento. Os logs de acesso incluem ID gerado, status e duração.
@@ -124,4 +142,4 @@ docker compose config --quiet
 
 Se o contêiner de build não reconhecer a autoridade certificadora do proxy Go, execute `go mod verify` e `go mod vendor` no host com acesso confiável e refaça o build. Atualize a cópia local após mudar dependências. Para falhas TLS no download do modelo, configure a cadeia de confiança do Ollama antes de repetir o download.
 
-[Plano](TASKS.md) · [Independência do Nexus Gateway](docs/adr/0001-independent-repository.md) · [Reaproveitamento](docs/adr/0002-reuse.md) · [Chat local](docs/adr/0003-local-chat.md) · [Provedores](docs/adr/0004-providers.md)
+[Plano](TASKS.md) · [Independência do Nexus Gateway](docs/adr/0001-independent-repository.md) · [Reaproveitamento](docs/adr/0002-reuse.md) · [Chat local](docs/adr/0003-local-chat.md) · [Provedores](docs/adr/0004-providers.md) · [Streaming e tokens](docs/adr/0005-streaming.md)
