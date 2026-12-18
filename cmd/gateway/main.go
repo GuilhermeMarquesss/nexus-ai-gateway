@@ -33,6 +33,11 @@ func main() {
 }
 
 func run(ctx context.Context, public, admin, path string) error {
+	stop, err := tracing(ctx)
+	if err != nil {
+		return err
+	}
+	defer stop()
 	chatHandler, err := chat.Load(path)
 	if err != nil {
 		return err
@@ -47,15 +52,16 @@ func run(ctx context.Context, public, admin, path string) error {
 		return err
 	}
 	defer a.Close()
-	return serve(ctx, p, a, httpx.AccessLog(slog.Default(), handler(chatHandler)), httpx.AccessLog(slog.Default(), chatHandler.Admin))
+	return serve(ctx, p, a, httpx.AccessLog(slog.Default(), handler(chatHandler)), httpx.AccessLog(slog.Default(), chatHandler.Admin), chatHandler.Metrics)
 }
 
-func serve(ctx context.Context, p, a net.Listener, h, management http.Handler) error {
+func serve(ctx context.Context, p, a net.Listener, h, management, metrics http.Handler) error {
 	var draining atomic.Bool
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { fmt.Fprintln(w, "ok") })
 	mux.Handle("/admin/", management)
+	mux.Handle("GET /metrics", metrics)
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if draining.Load() {
 			http.Error(w, "draining", 503)

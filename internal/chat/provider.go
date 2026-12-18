@@ -35,6 +35,7 @@ type route struct {
 }
 
 type gateway struct {
+	Metrics   *Metrics
 	Admin     *control.Plane
 	fallbacks map[string]string
 	clients   auth.Directory
@@ -44,7 +45,7 @@ type gateway struct {
 
 func newGateway(c config, clients auth.Directory) *gateway {
 	client := newClient()
-	g := &gateway{fallbacks: c.Fallbacks, clients: clients, Timeout: c.Timeout, routes: make(map[string]route)}
+	g := &gateway{Metrics: newMetrics(), fallbacks: c.Fallbacks, clients: clients, Timeout: c.Timeout, routes: make(map[string]route)}
 	native := ollama{upstream{client, c.Endpoint + "/api/chat"}}
 	compatible := openAICompatible{upstream{client, c.CompatibleEndpoint + "/v1/chat/completions"}}
 	g.register(native, c.Models)
@@ -69,6 +70,7 @@ func validate(m message, reason string, counts *usage) (completion, error) {
 }
 
 type usage struct {
+	evalNanos  int64
 	Prompt     int64 `json:"prompt_tokens"`
 	Completion int64 `json:"completion_tokens"`
 	Total      int64 `json:"total_tokens"`
@@ -89,5 +91,5 @@ func (r reportedUsage) counts() *usage {
 	if p < 0 || c < 0 || p+c < 0 || (r.Total != nil && *r.Total != p+c) {
 		return nil
 	}
-	return &usage{p, c, p + c}
+	return &usage{Prompt: p, Completion: c, Total: p + c}
 }

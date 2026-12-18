@@ -24,6 +24,7 @@ func (o ollama) complete(ctx context.Context, model string, messages []message) 
 }
 
 type nativeResponse struct {
+	EvalNanos int64           `json:"eval_duration"`
 	Prompt    *int64          `json:"prompt_eval_count"`
 	Generated *int64          `json:"eval_count"`
 	Message   message         `json:"message"`
@@ -33,5 +34,9 @@ type nativeResponse struct {
 }
 
 func (r nativeResponse) counts() *usage {
-	return reportedUsage{Prompt: r.Prompt, Completion: r.Generated}.counts()
+	u := reportedUsage{Prompt: r.Prompt, Completion: r.Generated}.counts()
+	if u != nil {
+		u.evalNanos = r.EvalNanos
+	}
+	return u
 }

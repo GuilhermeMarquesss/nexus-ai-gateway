@@ -46,5 +46,6 @@ Em cada etapa, executar os testes, registrar limitações, atualizar a documenta
 - [x] Persistir as políticas e rejeitar edições concorrentes desatualizadas.
 
 ## 7. Observabilidade
-- [ ] Medir tempo até o primeiro token, taxa de geração, erros e custos.
-- [ ] Comparar acesso direto e via gateway com carga reproduzível.
+- [x] Medir primeiro texto SSE, taxa de geração nativa, erros e custos em tokens.
+- [x] Validar Prometheus, Grafana e traces OpenTelemetry no Jaeger local.
+- [x] Comparar acesso direto e via gateway com carga reproduzível.

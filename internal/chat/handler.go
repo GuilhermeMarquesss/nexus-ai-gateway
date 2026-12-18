@@ -42,6 +42,14 @@ func fail(w http.ResponseWriter, status int, code, description string, param any
 func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
+	var obs *observation
+	if r.URL.Path != "/v1/usage" && r.Pattern != "/v1/usage" {
+		var parent context.Context
+		obs, parent = g.Metrics.begin(w, r)
+		defer obs.end(parent)
+		r = r.WithContext(parent)
+		w = obs
+	}
 	account := g.clients.Lookup(auth.Bearer(r.Header))
 	if account == nil {
 		w.Header().Set("WWW-Authenticate", "Bearer")
@@ -124,8 +132,14 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 429, "insufficient_quota", "Insufficient token budget.", nil)
 		return
 	}
+	if target.circuit != g.routes[in.Model].circuit {
+		obs.m.fallback.Inc()
+		obs.span.AddEvent("fallback")
+	}
+	obs.span.AddEvent("inference_start")
 	var used *usage
 	defer func() {
+		obs.account(used)
 		if used == nil {
 			settle(nil)
 		} else {
@@ -137,7 +151,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var out completion
 
 	if stream {
-		if serveStream(ctx, w, target, in, &used, func(err error) { finish(outcome(ctx, err)) }) {
+		if serveStream(ctx, obs, target, in, &used, func(err error) { finish(outcome(ctx, err)) }) {
 			return
 		}
 		err = errProvider

@@ -1,0 +1,13 @@
+services:
+  bench:
+    image: golang:1.27.5
+    working_dir: /bench
+    entrypoint: ["go", "run", "main.go"]
+    volumes:
+      - ./cmd/bench:/bench:ro
+      - type: bind
+        source: ./.nexus/local.key
+        target: /run/client.key
+        read_only: true
+        bind:
+          create_host_path: false

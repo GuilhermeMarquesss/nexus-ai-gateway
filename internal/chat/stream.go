@@ -123,7 +123,7 @@ func (o openAICompatible) stream(ctx context.Context, model string, messages []m
 }
 
 // Return false only while the handler can still send an HTTP error.
-func serveStream(ctx context.Context, w http.ResponseWriter, target route, in request, used **usage, report func(error)) bool {
+func serveStream(ctx context.Context, w *observation, target route, in request, used **usage, report func(error)) bool {
 	include := in.Options != nil && in.Options.Include
 	rc := http.NewResponseController(w)
 	started := false
@@ -164,10 +164,14 @@ func serveStream(ctx context.Context, w http.ResponseWriter, target route, in re
 			w.Header().Set("Content-Type", "text/event-stream")
 			w.Header().Set("X-Accel-Buffering", "no")
 			started = true
+			w.interrupted = true
 			delta["role"] = "assistant"
 		}
 		if err := chunk(delta, nil, nil); err != nil {
 			return errDownstream
+		}
+		if delta["role"] != "" {
+			w.firstText()
 		}
 		return nil
 	}
@@ -199,6 +203,8 @@ func serveStream(ctx context.Context, w http.ResponseWriter, target route, in re
 	if include && chunk(nil, nil, out.Usage) != nil {
 		return true
 	}
-	_ = send("[DONE]")
+	if send("[DONE]") == nil {
+		w.interrupted = false
+	}
 	return true
 }
