@@ -44,7 +44,7 @@ func TestCompatibleRouting(t *testing.T) {
 		io.WriteString(w, compatibleResponse)
 	}))
 	defer compat.Close()
-	g := newGateway(config{Timeout: 3 * time.Second, Endpoint: native.URL, Models: map[string]string{"local": "demo"}, CompatibleEndpoint: compat.URL, CompatibleModels: map[string]string{"other": "target"}})
+	g := testGateway(t, config{Timeout: 3 * time.Second, Endpoint: native.URL, Models: map[string]string{"local": "demo"}, CompatibleEndpoint: compat.URL, CompatibleModels: map[string]string{"other": "target"}})
 	w := call(t.Context(), g, `{"model":"other","messages":[{"role":"system","content":"one"},{"role":"user","content":"two"},{"role":"assistant","content":"three"},{"role":"user","content":"four"}]}`)
 	var out struct {
 		Model   string
@@ -78,7 +78,7 @@ func TestCompatibleErrors(t *testing.T) {
 			w.WriteHeader(tc.status)
 			io.WriteString(w, tc.body)
 		}))
-		g := newGateway(config{Timeout: 3 * time.Second, CompatibleEndpoint: s.URL, CompatibleModels: map[string]string{"local": "demo"}})
+		g := testGateway(t, config{Timeout: 3 * time.Second, CompatibleEndpoint: s.URL, CompatibleModels: map[string]string{"local": "demo"}})
 		w := call(t.Context(), g, valid)
 		s.Close()
 		if calls.Load() != 1 || w.Code != 502 || strings.Contains(w.Body.String(), "private") || !strings.Contains(w.Body.String(), "provider_error") {

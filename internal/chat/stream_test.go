@@ -76,7 +76,7 @@ data: {"object":"chat.completion.chunk","choices":[],"usage":{"prompt_tokens":4,
 			}
 			io.WriteString(w, events+end)
 		}))
-		g := newGateway(config{Timeout: 3 * time.Second, CompatibleEndpoint: s.URL, CompatibleModels: map[string]string{"local": "demo"}})
+		g := testGateway(t, config{Timeout: 3 * time.Second, CompatibleEndpoint: s.URL, CompatibleModels: map[string]string{"local": "demo"}})
 		w := call(t.Context(), g, streaming(true))
 		s.Close()
 		got := w.Body.String()
@@ -105,7 +105,13 @@ func TestFlushAndDisconnect(t *testing.T) {
 	server := httptest.NewServer(httpx.AccessLog(slog.New(slog.NewJSONHandler(io.Discard, nil)), g))
 	defer server.Close()
 	client := http.Client{Timeout: 2 * time.Second}
-	res, err := client.Post(server.URL, "application/json", strings.NewReader(streaming(false)))
+	req, err := http.NewRequest("POST", server.URL, strings.NewReader(streaming(false)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer private")
+	req.Header.Set("Content-Type", "application/json")
+	res, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

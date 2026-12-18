@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/auth"
 )
 
 type config struct {
@@ -34,7 +36,16 @@ func Load(path string) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newGateway(c), nil
+	clients, err := os.Open(".nexus/clients")
+	if err != nil {
+		return nil, err
+	}
+	defer clients.Close()
+	d, err := auth.ReadClients(clients)
+	if err != nil {
+		return nil, err
+	}
+	return newGateway(c, d), nil
 }
 
 func parseConfig(r io.Reader) (config, error) {

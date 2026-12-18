@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/auth"
 )
 
 const maxBody = 1 << 20
@@ -26,6 +28,9 @@ type request struct {
 
 func fail(w http.ResponseWriter, status int, code, description string, param any) {
 	kind := "invalid_request_error"
+	if status == 429 {
+		kind = "insufficient_quota"
+	}
 	if status >= 500 {
 		kind = "server_error"
 	}
@@ -36,6 +41,21 @@ func fail(w http.ResponseWriter, status int, code, description string, param any
 func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
+	account := g.clients.Lookup(auth.Bearer(r.Header))
+	if account == nil {
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		fail(w, 401, "invalid_api_key", "Invalid or missing API key.", nil)
+		return
+	}
+	if r.Pattern == "/v1/usage" || r.URL.Path == "/v1/usage" {
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			fail(w, 405, "method_not_allowed", "Use GET.", nil)
+			return
+		}
+		json.NewEncoder(w).Encode(account.Snapshot())
+		return
+	}
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
 		fail(w, 405, "method_not_allowed", "Use POST.", nil)
@@ -83,17 +103,31 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	settle, ok := account.Reserve()
+	if !ok {
+		fail(w, 429, "insufficient_quota", "Insufficient token budget.", nil)
+		return
+	}
+	var used *usage
+	defer func() {
+		if used == nil {
+			settle(nil)
+		} else {
+			settle(&used.Total)
+		}
+	}()
 	ctx, cancel := context.WithTimeout(r.Context(), g.Timeout)
 	defer cancel()
 	var out completion
 
 	if stream {
-		if serveStream(ctx, w, target, in) {
+		if serveStream(ctx, w, target, in, &used) {
 			return
 		}
 		err = errProvider
 	} else {
 		out, err = target.provider.complete(ctx, target.model, in.Messages)
+		used = out.Usage
 	}
 	if errors.Is(ctx.Err(), context.Canceled) {
 		w.WriteHeader(499)

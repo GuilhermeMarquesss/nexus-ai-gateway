@@ -10,13 +10,14 @@ flowchart LR
     V -->|POST /v1/chat/completions| P[Servidor local compatível]
 ```
 
-**Uso local sem autenticação.** Mantenha as portas em loopback e use uma rede Docker confiável. O Compose publica apenas o gateway no host. O Ollama usa CPU por padrão neste ambiente e tem recursos de nuvem desativados.
+**Uso local com chave Bearer obrigatória.** Mantenha as portas em loopback e use uma rede Docker confiável. O Compose publica apenas o gateway no host. O Ollama usa CPU por padrão neste ambiente e tem recursos de nuvem desativados.
 
 ## Primeira execução
 
-Na raiz do repositório, com Docker Desktop e Compose v2, execute os comandos abaixo. O segundo baixa o [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b) de aproximadamente 398 MB. Se já estiver no volume, basta subir os serviços.
+Na raiz do repositório, com Go 1.27.5, Docker Desktop e Compose v2, execute os comandos abaixo. Na primeira execução, gere a chave uma única vez. O terceiro comando baixa o [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b) de aproximadamente 398 MB. Se já estiver no volume, basta subir os serviços.
 
 ```sh
+go run ./cmd/keygen
 docker compose up -d --build
 docker compose exec ollama ollama pull qwen2.5:0.5b
 docker compose exec ollama ollama list
@@ -25,20 +26,43 @@ docker compose exec ollama ollama list
 Em PowerShell, envie uma conversa e leia a resposta.
 
 ```powershell
+$headers = @{Authorization = "Bearer $(Get-Content -Raw .nexus/local.key)"}
 $body = '{"model":"local","messages":[{"role":"user","content":"Quanto vale 2 + 2?"}],"stream":false}'
-$result = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8090/v1/chat/completions -ContentType application/json -Body $body
+$result = Invoke-RestMethod -Headers $headers -Method Post -Uri http://127.0.0.1:8090/v1/chat/completions -ContentType application/json -Body $body
 $result.choices[0].message.content
 ```
 
 Em Bash, use curl.
 
 ```sh
-curl -i http://127.0.0.1:8090/v1/chat/completions \
+printf 'Authorization: Bearer %s\n' "$(cat .nexus/local.key)" | curl -H @- -i http://127.0.0.1:8090/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"local","messages":[{"role":"user","content":"Quanto vale 2 + 2?"}]}'
 ```
 
 Para parar mantendo os modelos, execute `docker compose stop`. Para retomar, use `docker compose up -d`.
+
+## Chaves e saldo
+
+O comando de provisionamento cria a chave privada em `.nexus/local.key` e registra apenas ID, hash SHA-256 e limite em `.nexus/clients`. Mantenha o diretório privado. O Compose monta somente o registro em modo leitura. O gateway recusa um registro vazio, ausente ou inválido. As sondas continuam públicas. Use HTTP apenas em ambiente local confiável.
+
+Para adicionar um cliente, execute `go run ./cmd/keygen -id equipe -tokens 50000` e reinicie o gateway com `docker compose restart gateway`. A nova chave fica em `.nexus/equipe.key`. IDs e hashes precisam ser únicos. O limite padrão é 100.000 tokens por processo. **Reiniciar repõe todos os saldos.** Use uma única instância.
+
+Consulte o saldo da própria chave no PowerShell com o cabeçalho do exemplo anterior.
+
+```powershell
+Invoke-RestMethod -Headers $headers -Uri http://127.0.0.1:8090/v1/usage
+```
+
+| Campo | Significado |
+| --- | --- |
+| `limit_tokens` | Orçamento inicial do cliente |
+| `reported_tokens` | Tokens de entrada e saída confirmados pelo provedor |
+| `reserved_tokens` | Reservas das chamadas em andamento |
+| `unconfirmed_tokens` | Reservas retidas sem contagem final confiável, inclusive em falhas |
+| `available_tokens` | Saldo para novas reservas |
+
+Cada inferência válida exige 4.608 tokens disponíveis. O gateway pede até 512 tokens de saída e usa uma janela de referência de 4.096. Configure essa janela também no servidor compatível. Uma entrada longa pode ser truncada pelo provedor ou custar mais que a reserva. O gateway desconta o total informado, libera a diferença quando houver e bloqueia novas inferências se o saldo ficar abaixo da reserva. A cota é local, em tokens, sem conversão monetária.
 
 ## Configuração
 
@@ -103,6 +127,8 @@ O campo `created` usa segundos Unix. O sufixo de `id` corresponde ao cabeçalho 
 
 | HTTP | Motivo |
 | --- | --- |
+| 401 | Chave ausente, inválida ou ambígua |
+| 429 | Saldo insuficiente para reservar uma inferência |
 | 400 / 404 | Entrada inválida ou campo incompatível / alias desconhecido |
 | 405 / 413 / 415 | Método incorreto / corpo grande / mídia incompatível |
 | 502 | Provedor indisponível, modelo ausente, erro ou resposta inválida ou superior a 4 MiB |
@@ -115,14 +141,14 @@ A desconexão cancela a chamada ao provedor e pode aparecer como 499 nos logs. O
 Em Bash, use `curl -N` para exibir os eventos conforme chegam. Troque o alias por `local-compat` para testar o adaptador compatível.
 
 ```sh
-curl -N http://127.0.0.1:8090/v1/chat/completions \
+printf 'Authorization: Bearer %s\n' "$(cat .nexus/local.key)" | curl -H @- -N http://127.0.0.1:8090/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"local","messages":[{"role":"user","content":"Conte de um a cinco."}],"stream":true,"stream_options":{"include_usage":true}}'
 ```
 
 A resposta usa `text/event-stream`. Cada evento `data:` contém um objeto `chat.completion.chunk` com o mesmo ID, alias e horário de criação. Concatene os valores de `choices[0].delta.content`. O primeiro trecho inclui o papel do assistente. O evento com `finish_reason` encerra o texto. Aguarde `data: [DONE]` para confirmar o sucesso.
 
-Em JSON, `usage` acompanha a resposta. Em SSE, a opção `include_usage` acrescenta um evento com `choices: []` antes de `[DONE]` e mantém `usage: null` nos trechos anteriores. O gateway usa apenas contagens informadas pelo provedor. Soma entrada e saída para obter o total. Contagens ausentes, negativas ou inconsistentes resultam em `usage: null`. O gateway não estima nem armazena consumo acumulado.
+Em JSON, `usage` acompanha a resposta. Em SSE, a opção `include_usage` acrescenta um evento com `choices: []` antes de `[DONE]` e mantém `usage: null` nos trechos anteriores. O gateway usa apenas contagens informadas pelo provedor. Soma entrada e saída para obter o total. Contagens ausentes, negativas ou inconsistentes resultam em `usage: null`. A contabilização por chave funciona mesmo sem exibir o consumo no SSE.
 
 O prazo cobre o fluxo inteiro. O gateway limita a leitura do provedor a 4 MiB e cada linha ou evento a 256 KiB. Antes do primeiro trecho, falhas geram erros HTTP em JSON. Depois dele, o status permanece 200 e o gateway tenta enviar um evento com `error`. Trate qualquer encerramento sem `[DONE]` como incompleto. Fechar a conexão cancela a chamada.
 
@@ -142,4 +168,4 @@ docker compose config --quiet
 
 Se o contêiner de build não reconhecer a autoridade certificadora do proxy Go, execute `go mod verify` e `go mod vendor` no host com acesso confiável e refaça o build. Atualize a cópia local após mudar dependências. Para falhas TLS no download do modelo, configure a cadeia de confiança do Ollama antes de repetir o download.
 
-[Plano](TASKS.md) · [Independência do Nexus Gateway](docs/adr/0001-independent-repository.md) · [Reaproveitamento](docs/adr/0002-reuse.md) · [Chat local](docs/adr/0003-local-chat.md) · [Provedores](docs/adr/0004-providers.md) · [Streaming e tokens](docs/adr/0005-streaming.md)
+[Plano](TASKS.md) · [Independência do Nexus Gateway](docs/adr/0001-independent-repository.md) · [Reaproveitamento](docs/adr/0002-reuse.md) · [Chat local](docs/adr/0003-local-chat.md) · [Provedores](docs/adr/0004-providers.md) · [Streaming e tokens](docs/adr/0005-streaming.md) · [Identidade e orçamento](docs/adr/0006-client-budgets.md)

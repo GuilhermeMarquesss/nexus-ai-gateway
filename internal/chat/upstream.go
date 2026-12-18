@@ -6,7 +6,10 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"unicode/utf8"
+
+	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/auth"
 )
 
 const maxResponse = 4 << 20
@@ -39,6 +42,11 @@ func (g upstream) post(ctx context.Context, model string, messages []message) ([
 
 func (g upstream) open(ctx context.Context, model string, messages []message, stream, include bool) (io.ReadCloser, error) {
 	payload := map[string]any{"model": model, "messages": messages, "stream": stream}
+	if strings.HasSuffix(g.url, "/api/chat") {
+		payload["options"] = map[string]int{"num_ctx": auth.ContextTokens, "num_predict": auth.OutputTokens}
+	} else {
+		payload["max_tokens"] = auth.OutputTokens
+	}
 	if include {
 		payload["stream_options"] = map[string]bool{"include_usage": true}
 	}

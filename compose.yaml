@@ -6,6 +6,12 @@ services:
       - "127.0.0.1:8090:8090"
       - "127.0.0.1:8091:8091"
     volumes:
+      - type: bind
+        source: ./.nexus/clients
+        target: /.nexus/clients
+        read_only: true
+        bind:
+          create_host_path: false
       - ./models.compose.yaml:/models.yaml:ro
     depends_on:
       - ollama

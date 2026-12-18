@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/auth"
 )
 
 type message struct {
@@ -30,13 +32,14 @@ type route struct {
 }
 
 type gateway struct {
+	clients auth.Directory
 	Timeout time.Duration
 	routes  map[string]route
 }
 
-func newGateway(c config) *gateway {
+func newGateway(c config, clients auth.Directory) *gateway {
 	client := newClient()
-	g := &gateway{Timeout: c.Timeout, routes: make(map[string]route)}
+	g := &gateway{clients: clients, Timeout: c.Timeout, routes: make(map[string]route)}
 	native := ollama{upstream{client, c.Endpoint + "/api/chat"}}
 	compatible := openAICompatible{upstream{client, c.CompatibleEndpoint + "/v1/chat/completions"}}
 	for name, model := range c.Models {

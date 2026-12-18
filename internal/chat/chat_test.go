@@ -3,17 +3,22 @@ package chat
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/httpx"
+
+	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/auth"
 )
 
 const valid = `{"model":"local","messages":[{"role":"user","content":"private prompt"}]}`
@@ -21,7 +26,11 @@ const valid = `{"model":"local","messages":[{"role":"user","content":"private pr
 func TestConfig(t *testing.T) {
 	const good = "endpoint: http://127.0.0.1:11434\ntimeout: 2m\nmodels:\n  local: demo:1b\n"
 	for _, file := range []string{"../../models.yaml", "../../models.compose.yaml"} {
-		if _, err := Load(file); err != nil {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := parseConfig(bytes.NewReader(data)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -32,18 +41,26 @@ func TestConfig(t *testing.T) {
 	}
 }
 
+func testGateway(t *testing.T, c config) *gateway {
+	t.Helper()
+	d, err := auth.ReadClients(strings.NewReader(fmt.Sprintf("client %x 100000", sha256.Sum256([]byte("private")))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return newGateway(c, d)
+}
 func mock(t *testing.T, h http.HandlerFunc) *gateway {
 	t.Helper()
 	s := httptest.NewServer(h)
 	t.Cleanup(s.Close)
-	return newGateway(config{Endpoint: s.URL, Timeout: 3 * time.Second, Models: map[string]string{"local": "demo:1b"}})
+	return testGateway(t, config{Endpoint: s.URL, Timeout: 3 * time.Second, Models: map[string]string{"local": "demo:1b"}})
 }
 
 func call(ctx context.Context, h http.Handler, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequestWithContext(ctx, "POST", "/v1/chat/completions", strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json; charset=utf-8")
 	r.Header.Set("Authorization", "Bearer private")
-	r.Header.Set("X-API-Key", "private")
+
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	return w
@@ -72,7 +89,9 @@ func TestValidation(t *testing.T) {
 	}
 	for method, status := range map[string]int{"GET": 405, "POST": 415} {
 		w := httptest.NewRecorder()
-		g.ServeHTTP(w, httptest.NewRequest(method, "/", nil))
+		r := httptest.NewRequest(method, "/", nil)
+		r.Header.Set("Authorization", "Bearer private")
+		g.ServeHTTP(w, r)
 		if w.Code != status {
 			t.Error(w.Code)
 		}

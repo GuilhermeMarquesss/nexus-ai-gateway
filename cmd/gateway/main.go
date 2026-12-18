@@ -94,6 +94,7 @@ func handler(chatHandler http.Handler) http.Handler {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprintln(w, "ok")
 	})
+	mux.Handle("/v1/usage", chatHandler)
 	mux.Handle("/v1/chat/completions", chatHandler)
 	return mux
 }

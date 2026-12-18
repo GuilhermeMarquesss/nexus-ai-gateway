@@ -30,8 +30,10 @@ Em cada etapa, executar os testes, registrar limitações, atualizar a documenta
 - [x] Verificar JSON e SSE com os dois adaptadores e testar fluxos interrompidos.
 
 ## 4. Identidade e orçamento
-- [ ] Autenticar chaves virtuais e isolar o consumo por cliente.
-- [ ] Reservar e reconciliar custos em chamadas concorrentes.
+- [x] Autenticar chaves virtuais e isolar o consumo por cliente.
+- [x] Reservar e reconciliar custos em tokens em chamadas concorrentes.
+- [x] Expor saldo por chave e separar consumo confirmado, pendente e sem contagem final.
+- [x] Validar JSON e SSE com autenticação nas duas integrações locais.
 
 ## 5. Roteamento e recuperação
 - [ ] Configurar destinos alternativos autorizados por política de privacidade.
