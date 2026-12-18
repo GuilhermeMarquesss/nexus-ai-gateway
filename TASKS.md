@@ -5,6 +5,8 @@ Em cada etapa, executar os testes, registrar limitações, atualizar a documenta
 ## Base
 - [x] Criar repositório e módulo Go independentes.
 - [x] Verificar servidor local e testes de saúde.
+- [x] Adaptar ciclo de vida HTTP, prontidão, IDs e logs JSON do Nexus Gateway.
+- [x] Trazer validação de chave e circuito com testes independentes, sem ativá-los nas rotas.
 
 ## 1. Chat local
 - [ ] Definir o subconjunto de POST /v1/chat/completions compatível com OpenAI.
@@ -12,6 +14,7 @@ Em cada etapa, executar os testes, registrar limitações, atualizar a documenta
 - [ ] Encaminhar chamadas sem streaming ao Ollama com prazo e cancelamento.
 - [ ] Testar com provedor simulado e documentar um exemplo com modelo local.
 - [ ] Manter prompts, respostas e credenciais fora dos logs.
+- [ ] Configurar Docker Compose, CI, documentação e testes de integração.
 
 ## 2. Provedores
 - [ ] Separar contratos internos dos adaptadores de cada provedor.

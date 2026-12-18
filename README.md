@@ -4,7 +4,7 @@ Gateway em Go para conectar aplicações a modelos de linguagem por uma API comu
 
 ## Estado atual
 
-A base do projeto inclui um servidor HTTP local e uma verificação de saúde. A integração com modelos está planejada para a primeira etapa. O servidor ainda não processa conversas.
+O servidor HTTP local gera IDs de requisição, registra logs JSON e aguarda até dez segundos pelas chamadas em andamento ao encerrar. A integração com modelos está planejada para a primeira etapa. O servidor ainda não processa conversas.
 
 ## Arquitetura planejada
 
@@ -29,8 +29,12 @@ go run ./cmd/gateway
 
 Em outro terminal, acesse [a verificação de saúde](http://127.0.0.1:8090/healthz). O resultado esperado é HTTP 200 com o texto `ok`.
 
+A porta administrativa oferece [saúde](http://127.0.0.1:8091/healthz) e [prontidão](http://127.0.0.1:8091/readyz). Hoje a prontidão indica se o servidor aceita trabalho. Ela ainda não verifica um modelo. Para mudar as portas, use as opções `-listen` e `-admin`.
+
+Os pacotes de autenticação e proteção contra falhas estão disponíveis para etapas futuras. As rotas atuais são públicas e usam loopback por padrão.
+
 ## Relação com o Nexus Gateway
 
 O [Nexus Gateway](https://github.com/GuilhermeMarquesss/nexus-gateway) trata tráfego HTTP geral. Este projeto terá regras específicas para modelos, tokens, custos e respostas em fluxo. Os dois projetos têm repositórios e versões independentes.
 
-[Plano de implementação](TASKS.md) · [Decisão de arquitetura](docs/adr/0001-independent-repository.md)
+[Mapa de reaproveitamento](docs/adr/0002-reuse.md) · [Plano de implementação](TASKS.md) · [Decisão de arquitetura](docs/adr/0001-independent-repository.md)
