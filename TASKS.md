@@ -1,0 +1,37 @@
+# Plano de implementação
+
+Em cada etapa, executar os testes, registrar limitações, atualizar a documentação e aguardar aprovação antes de avançar.
+
+## Base
+- [x] Criar repositório e módulo Go independentes.
+- [x] Verificar servidor local e testes de saúde.
+
+## 1. Chat local
+- [ ] Definir o subconjunto de POST /v1/chat/completions compatível com OpenAI.
+- [ ] Validar tamanho, mensagens, modelo e destinos permitidos.
+- [ ] Encaminhar chamadas sem streaming ao Ollama com prazo e cancelamento.
+- [ ] Testar com provedor simulado e documentar um exemplo com modelo local.
+- [ ] Manter prompts, respostas e credenciais fora dos logs.
+
+## 2. Provedores
+- [ ] Separar contratos internos dos adaptadores de cada provedor.
+- [ ] Testar tradução de mensagens e erros sem chamadas pagas.
+
+## 3. Streaming e tokens
+- [ ] Implementar SSE com cancelamento e testes de desconexão.
+- [ ] Distinguir consumo informado pelo provedor de estimativas locais.
+
+## 4. Identidade e orçamento
+- [ ] Autenticar chaves virtuais e isolar o consumo por cliente.
+- [ ] Reservar e reconciliar custos em chamadas concorrentes.
+
+## 5. Roteamento e recuperação
+- [ ] Configurar destinos alternativos autorizados por política de privacidade.
+- [ ] Evitar cobrança duplicada e repetição após o início da resposta.
+
+## 6. Administração
+- [ ] Gerenciar modelos, permissões e orçamentos com trilha de auditoria.
+
+## 7. Observabilidade
+- [ ] Medir tempo até o primeiro token, taxa de geração, erros e custos.
+- [ ] Comparar acesso direto e via gateway com carga reproduzível.
