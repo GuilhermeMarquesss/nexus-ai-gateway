@@ -25,14 +25,14 @@ func (g *gateway) register(p provider, models map[string]string) {
 }
 
 // Selection happens before any inference. Never retry a dispatched POST.
-func (g *gateway) acquire(name string) (route, func(breaker.Outcome), bool) {
+func (g *gateway) acquire(name string, allowBackup bool) (route, func(breaker.Outcome), bool) {
 	target := g.routes[name]
 	finish, ok := target.circuit.Acquire()
 	if ok {
 		return target, finish, true
 	}
 	backup, allowed := g.fallbacks[name]
-	if !allowed {
+	if !allowed || !allowBackup {
 		return route{}, nil, false
 	}
 	target = g.routes[backup]

@@ -1,0 +1,42 @@
+* { box-sizing: border-box }
+:root { font: 16px/1.55 system-ui,sans-serif; color:#183337; background:#f3f6f5; --green:#006c5c }
+body,h1,h2,p { margin:0 }
+header { background:#0b2c30; color:white }
+.bar,main { width:min(1100px,92%); margin:auto }
+.bar,strong,.row,nav,.options { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.bar,.row { justify-content:space-between }
+.bar { min-height:74px; padding:12px 0 }
+strong { font-size:21px; letter-spacing:-.7px; gap:7px }
+strong span { font-weight:400; color:#c8dbda }
+svg { color:#66e4bb; margin-right:5px }
+main { padding:35px 0 80px }
+.card { padding:26px; border:1px solid #d6e2df; background:white; border-radius:14px; box-shadow:0 3px 10px #1232; margin-bottom:16px; overflow-wrap:anywhere }
+#login { margin:9vh auto 0; width:min(440px,100%); padding:clamp(22px,4vw,42px) }
+h1 { letter-spacing:-1.3px; font-size:clamp(27px,4vw,36px); margin:5px 0 10px }
+h2 { font-size:20px; letter-spacing:-.4px }
+p { color:#476264 }
+small { font:600 12px/1.5 ui-monospace,monospace; letter-spacing:1.5px; color:var(--green) }
+label { font-size:14px; font-weight:600; display:flex; align-items:center; gap:8px }
+input,button { font:inherit; border:1px solid #bccfca; background:white; color:inherit; padding:9px 15px; border-radius:8px }
+button { cursor:pointer; font-size:14px; font-weight:600 }
+button:hover { border-color:var(--green); background:#e4f2ee }
+button:disabled { opacity:.55; cursor:wait }
+header button { background:transparent; border-color:#527175 }
+header button:hover { color:#0b2c30 }
+.primary,button[aria-pressed=true] { background:var(--green); color:white; border-color:var(--green) }
+.primary:hover { background:#005046 }
+input:focus-visible,button:focus-visible { outline:3px solid #48bc9c; outline-offset:3px }
+input[type=checkbox] { width:18px; height:18px; accent-color:var(--green); margin:0 }
+input[type=number] { width:165px; max-width:100% }
+#login input,#login button { width:100%; margin-top:10px }
+#login label { margin-top:26px }
+nav { margin:20px 0 25px; gap:7px }
+#notice { margin:12px auto; text-align:center; color:#954019; font-weight:600 }
+.options { margin:19px 0; gap:20px }
+.options label { background:#f3f7f6; padding:9px 12px; border-radius:7px }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:12px; margin:20px 0 }
+.stats div { border-left:3px solid #69bda9; padding-left:14px; font-variant-numeric:tabular-nums; font-size:22px }
+.stats p,.help { font-size:14px }
+.help { margin:0 0 16px }
+#content .row label { flex-wrap:wrap }
+@media(max-width:540px){.card{padding:18px}.stats{grid-template-columns:1fr 1fr}.bar{justify-content:center}nav button{padding:9px 10px}.options{gap:8px}}

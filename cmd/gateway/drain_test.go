@@ -27,7 +27,7 @@ func TestDrain(t *testing.T) {
 			close(started)
 			<-release
 			w.WriteHeader(204)
-		}))
+		}), http.NotFoundHandler())
 	}()
 	client := http.Client{Timeout: 3 * time.Second}
 	get := func(l net.Listener, path string) int {

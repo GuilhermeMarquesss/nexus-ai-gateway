@@ -27,6 +27,7 @@ type Balance struct {
 }
 
 type Account struct {
+	id      string
 	mu      sync.Mutex
 	balance Balance
 }
@@ -62,7 +63,7 @@ func (a *Account) Reserve() (func(*int64), bool) {
 				b.Used += *total
 			}
 			// Recompute from all holds so refunds cannot erase another call's overrun.
-			b.Available = max(0, b.Limit-b.Unknown-b.Reserved-b.Used)
+			b.Available = max(0, max(0, b.Limit-b.Unknown-b.Reserved)-b.Used)
 		})
 	}, true
 }
@@ -96,7 +97,7 @@ func ReadClients(r io.Reader) (Directory, error) {
 			return nil, invalid
 		}
 		names[fields[0]] = true
-		d[digest] = &Account{balance: Balance{Limit: limit, Available: limit}}
+		d[digest] = &Account{id: fields[0], balance: Balance{Limit: limit, Available: limit}}
 	}
 	if s.Err() != nil || len(d) == 0 {
 		return nil, invalid
@@ -112,4 +113,16 @@ func (d Directory) Lookup(c Credential) *Account {
 		}
 	}
 	return found
+}
+
+func (a *Account) ID() string { return a.id }
+
+// SetLimit preserves outstanding holds and consumption.
+func (a *Account) SetLimit(limit int64) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	b := &a.balance
+	b.Limit = limit
+	b.Available = max(0, limit-b.Unknown-b.Reserved)
+	b.Available = max(0, b.Available-b.Used)
 }

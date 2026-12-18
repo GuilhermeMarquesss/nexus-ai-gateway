@@ -14,10 +14,11 @@ flowchart LR
 
 ## Primeira execução
 
-Na raiz do repositório, com Go 1.27.5, Docker Desktop e Compose v2, execute os comandos abaixo. Na primeira execução, gere a chave uma única vez. O terceiro comando baixa o [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b) de aproximadamente 398 MB. Se já estiver no volume, basta subir os serviços.
+Na raiz do repositório, com Go 1.27.5, Docker Desktop e Compose v2, execute os comandos abaixo. Na primeira execução, gere as duas chaves uma única vez. O quarto comando baixa o [Qwen2.5 0.5B](https://ollama.com/library/qwen2.5:0.5b) de aproximadamente 398 MB. Se já estiver no volume, basta subir os serviços.
 
 ```sh
 go run ./cmd/keygen
+go run ./cmd/keygen -admin
 docker compose up -d --build
 docker compose exec ollama ollama pull qwen2.5:0.5b
 docker compose exec ollama ollama list
@@ -42,9 +43,35 @@ printf 'Authorization: Bearer %s\n' "$(cat .nexus/local.key)" | curl -H @- -i ht
 
 Para parar mantendo os modelos, execute `docker compose stop`. Para retomar, use `docker compose up -d`.
 
+## Painel administrativo
+
+Abra o [painel local](http://127.0.0.1:8091/admin/) e cole a chave de `.nexus/admin.secret`. Em uma instalação da fase 5, execute somente `go run ./cmd/keygen -admin` antes de reconstruir o gateway. No PowerShell, copie o segredo sem imprimi-lo no terminal.
+
+```powershell
+Get-Content -Raw .nexus/admin.secret | Set-Clipboard
+```
+
+Depois de entrar, limpe a área de transferência e mantenha o arquivo privado. A chave de inferência não abre o painel. Use **Sair** ao terminar.
+
+- **Clientes** permite suspender chaves, editar o limite e escolher os aliases permitidos. O mínimo é 4.608 tokens. Desmarcar todos impede novas inferências. A redução de limite conserva consumo e reservas.
+- **Modelos** permite ativar ou suspender aliases do YAML, inclusive como destino alternativo. As chamadas em andamento continuam. Um cliente sem política explícita pode utilizar todos os aliases ativos.
+- **Auditoria** mostra as 100 alterações mais recentes. Antes de salvar, confira os campos do cartão. Salvar ou atualizar recarrega os dados de todos os cartões.
+
+A API em `http://127.0.0.1:8091/admin/api` exige Bearer administrativo. Use `GET` para ler a revisão, clientes, modelos e auditoria. Use `PUT` com JSON e a revisão lida para salvar um item. Exemplos de corpos independentes para a revisão inicial:
+
+```json
+{"revision":0,"kind":"client","id":"local","enabled":true,"aliases":["local"],"limit_tokens":50000}
+```
+
+```json
+{"revision":0,"kind":"model","id":"local-compat","enabled":false}
+```
+
+Uma edição desatualizada retorna 409. Atualize o painel e revise a mudança. A API retorna 503 se não conseguir gravar o diário. As políticas e a auditoria persistem em `policies` no Compose e em `.nexus/state/audit.jsonl` na execução nativa. O histórico precisa dos IDs e aliases originais para ser reaplicado. Suspenda itens pelo painel em vez de remover referências do registro. Mantenha uma única instância por diário.
+
 ## Chaves e saldo
 
-O comando de provisionamento cria a chave privada em `.nexus/local.key` e registra apenas ID, hash SHA-256 e limite em `.nexus/clients`. Mantenha o diretório privado. O Compose monta somente o registro em modo leitura. O gateway recusa um registro vazio, ausente ou inválido. As sondas continuam públicas. Use HTTP apenas em ambiente local confiável.
+O comando de provisionamento cria a chave privada em `.nexus/local.key` e registra apenas ID, hash SHA-256 e limite em `.nexus/clients`. Mantenha o diretório privado. O Compose monta o registro e o hash administrativo em modo leitura. O gateway recusa um registro vazio, ausente ou inválido. As sondas continuam públicas. Use HTTP apenas em ambiente local confiável.
 
 Para adicionar um cliente, execute `go run ./cmd/keygen -id equipe -tokens 50000` e reinicie o gateway com `docker compose restart gateway`. A nova chave fica em `.nexus/equipe.key`. IDs e hashes precisam ser únicos. O limite padrão é 100.000 tokens por processo. **Reiniciar repõe todos os saldos.** Use uma única instância.
 
@@ -138,6 +165,7 @@ O campo `created` usa segundos Unix. O sufixo de `id` corresponde ao cabeçalho 
 | HTTP | Motivo |
 | --- | --- |
 | 401 | Chave ausente, inválida ou ambígua |
+| 403 | Cliente suspenso ou acesso ao modelo negado |
 | 429 | Saldo insuficiente para reservar uma inferência |
 | 400 / 404 | Entrada inválida ou campo incompatível / alias desconhecido |
 | 405 / 413 / 415 | Método incorreto / corpo grande / mídia incompatível |
@@ -179,4 +207,4 @@ docker compose config --quiet
 
 Se o contêiner de build não reconhecer a autoridade certificadora do proxy Go, execute `go mod verify` e `go mod vendor` no host com acesso confiável e refaça o build. Atualize a cópia local após mudar dependências. Para falhas TLS no download do modelo, configure a cadeia de confiança do Ollama antes de repetir o download.
 
-[Plano](TASKS.md) · [Independência do Nexus Gateway](docs/adr/0001-independent-repository.md) · [Reaproveitamento](docs/adr/0002-reuse.md) · [Chat local](docs/adr/0003-local-chat.md) · [Provedores](docs/adr/0004-providers.md) · [Streaming e tokens](docs/adr/0005-streaming.md) · [Identidade e orçamento](docs/adr/0006-client-budgets.md) · [Roteamento](docs/adr/0007-routing.md)
+[Plano](TASKS.md) · [Independência do Nexus Gateway](docs/adr/0001-independent-repository.md) · [Reaproveitamento](docs/adr/0002-reuse.md) · [Chat local](docs/adr/0003-local-chat.md) · [Provedores](docs/adr/0004-providers.md) · [Streaming e tokens](docs/adr/0005-streaming.md) · [Identidade e orçamento](docs/adr/0006-client-budgets.md) · [Roteamento](docs/adr/0007-routing.md) · [Administração](docs/adr/0008-administration.md)

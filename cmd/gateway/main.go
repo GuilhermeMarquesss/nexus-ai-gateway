@@ -47,14 +47,15 @@ func run(ctx context.Context, public, admin, path string) error {
 		return err
 	}
 	defer a.Close()
-	return serve(ctx, p, a, httpx.AccessLog(slog.Default(), handler(chatHandler)))
+	return serve(ctx, p, a, httpx.AccessLog(slog.Default(), handler(chatHandler)), httpx.AccessLog(slog.Default(), chatHandler.Admin))
 }
 
-func serve(ctx context.Context, p, a net.Listener, h http.Handler) error {
+func serve(ctx context.Context, p, a net.Listener, h, management http.Handler) error {
 	var draining atomic.Bool
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { fmt.Fprintln(w, "ok") })
+	mux.Handle("/admin/", management)
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if draining.Load() {
 			http.Error(w, "draining", 503)

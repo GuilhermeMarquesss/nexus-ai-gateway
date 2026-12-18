@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
-	"net/http"
+
 	"os"
 	"regexp"
 	"strings"
@@ -27,7 +27,7 @@ type config struct {
 var alias = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 var modelName = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}(:[A-Za-z0-9][A-Za-z0-9_.-]{0,63})?$")
 
-func Load(path string) (http.Handler, error) {
+func Load(path string) (*gateway, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -46,7 +46,11 @@ func Load(path string) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newGateway(c, d), nil
+	g := newGateway(c, d)
+	if err := g.Admin.Open(".nexus", d); err != nil {
+		return nil, err
+	}
+	return g, nil
 }
 
 func parseConfig(r io.Reader) (config, error) {

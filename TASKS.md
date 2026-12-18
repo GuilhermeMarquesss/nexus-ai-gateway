@@ -41,7 +41,9 @@ Em cada etapa, executar os testes, registrar limitações, atualizar a documenta
 - [x] Evitar cobrança duplicada e repetição após o início da resposta.
 
 ## 6. Administração
-- [ ] Gerenciar modelos, permissões e orçamentos com trilha de auditoria.
+- [x] Gerenciar modelos, permissões e orçamentos com trilha de auditoria.
+- [x] Isolar credenciais administrativas e verificar permissões de fallback.
+- [x] Persistir as políticas e rejeitar edições concorrentes desatualizadas.
 
 ## 7. Observabilidade
 - [ ] Medir tempo até o primeiro token, taxa de geração, erros e custos.

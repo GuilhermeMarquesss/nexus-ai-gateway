@@ -7,6 +7,7 @@ import (
 
 	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/auth"
 	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/breaker"
+	"github.com/GuilhermeMarquesss/nexus-ai-gateway/internal/control"
 )
 
 type message struct {
@@ -34,6 +35,7 @@ type route struct {
 }
 
 type gateway struct {
+	Admin     *control.Plane
 	fallbacks map[string]string
 	clients   auth.Directory
 	Timeout   time.Duration
@@ -47,6 +49,15 @@ func newGateway(c config, clients auth.Directory) *gateway {
 	compatible := openAICompatible{upstream{client, c.CompatibleEndpoint + "/v1/chat/completions"}}
 	g.register(native, c.Models)
 	g.register(compatible, c.CompatibleModels)
+	models := map[string]control.Model{}
+	for name, target := range g.routes {
+		adapter := "ollama"
+		if _, ok := c.CompatibleModels[name]; ok {
+			adapter = "compatible"
+		}
+		models[name] = control.Model{Name: target.model, Adapter: adapter, Fallback: c.Fallbacks[name], Enabled: true}
+	}
+	g.Admin = control.New(models, clients)
 	return g
 }
 

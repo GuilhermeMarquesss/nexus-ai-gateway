@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Nexus · Administração</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+<header><div class="bar">
+  <strong><svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30"><path d="M4 24V6L26 24V6M5 15L16 24M14 6L25 15" fill="none" stroke="currentColor" stroke-width="3"/></svg>Nexus <span>AI Gateway</span></strong>
+  <div id="tools" hidden><button id="reload">Atualizar</button> <button id="exit">Sair</button></div>
+</div></header>
+<main>
+  <form id="login" class="card">
+    <small>ACESSO RESTRITO</small>
+    <h1>Administração</h1>
+    <p>Use a chave administrativa deste gateway.</p>
+    <label for="secret">Chave de acesso</label>
+    <input id="secret" type="password" autocomplete="off" spellcheck="false" required>
+    <button class="primary">Entrar no painel</button>
+  </form>
+  <p id="notice" role="status"></p>
+  <section id="panel" hidden>
+    <small id="revision"></small>
+    <h1>Controle de acesso</h1>
+    <nav aria-label="Seções">
+      <button data-page="clients">Clientes</button>
+      <button data-page="models">Modelos</button>
+      <button data-page="audit">Auditoria</button>
+    </nav>
+    <div id="content"></div>
+  </section>
+</main>
+</body>
+</html>

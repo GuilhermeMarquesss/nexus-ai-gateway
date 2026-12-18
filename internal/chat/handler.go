@@ -48,6 +48,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 401, "invalid_api_key", "Invalid or missing API key.", nil)
 		return
 	}
+	if active, _ := g.Admin.Access(account.ID(), "", ""); !active {
+		fail(w, 403, "client_disabled", "Client disabled.", nil)
+		return
+	}
 	if r.Pattern == "/v1/usage" || r.URL.Path == "/v1/usage" {
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", "GET")
@@ -104,7 +108,12 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	target, finish, available := g.acquire(in.Model)
+	allowed, backup := g.Admin.Access(account.ID(), in.Model, g.fallbacks[in.Model])
+	if !allowed {
+		fail(w, 403, "model_forbidden", "Model access denied.", "model")
+		return
+	}
+	target, finish, available := g.acquire(in.Model, backup)
 	if !available {
 		fail(w, 503, "provider_unavailable", "No authorized provider is available.", nil)
 		return

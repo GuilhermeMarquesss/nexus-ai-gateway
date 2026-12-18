@@ -12,6 +12,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./.nexus/admin.sha256
+        target: /.nexus/admin.sha256
+        read_only: true
+        bind:
+          create_host_path: false
+      - policies:/.nexus/state
       - ./models.compose.yaml:/models.yaml:ro
     depends_on:
       - ollama
@@ -24,3 +31,4 @@ services:
       - models:/root/.ollama
 volumes:
   models: {}
+  policies: {}
